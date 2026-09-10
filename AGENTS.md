@@ -44,6 +44,37 @@ the contract.
 - `docs/` — spec, prompt logs, reports, llm-usage (see Reporting).
 - NEVER read or edit anything above the repository root.
 
+## Context discipline
+
+<!-- SYNC: canonical text lives in standards/workflow.md §5.1 (lab repo); this copy is intentionally self-contained -->
+
+- **Delegate bulk reading and implementation (RLM-style) — mandatory, not
+  a preference.** The main context coordinates and verifies; it does not
+  carry the work. Subagent when ANY of: >1 file/folder to explore, a read
+  >100 lines/8 KB, **a task that writes source files**, >~10 edits within a
+  task across all files, or applying a review to a spec. This holds
+  **inside a `go` run, per task**, not only in interactive work. The brief
+  is ~5 lines, names the files and line ranges, carries no history; the
+  subagent returns a summary (findings, counts, `file:line`), NEVER raw
+  file content. In the main context: `Read` with offset/limit,
+  `grep`/`find` with line context. "One iteration, one artifact → no
+  subagents" is about how many *perspectives* a task needs — it never
+  cancels a trigger above.
+- **Brief by file, never by retyping.** Anything load-bearing the
+  orchestrator already resolved — a mechanism table, a control-flow
+  finding, shapes agreed in an earlier task — goes into a **task-brief
+  file** and the subagent gets its path. Re-dictating it into a prompt is
+  a transcription risk, and avoiding that risk is the reason runs skip
+  delegation and then compact.
+- **Staying in the main context is a closed list.** Only: commands only
+  (no file writes); artefacts only (docs, config, fixtures with no
+  code-shape dependency); a single edit under every threshold; or the task
+  *is* the clean-context review. The run report names which one, in those
+  words. "The main context already holds what this needs" is not on the
+  list.
+- **Absolute paths in shell.** cwd isn't preserved across tool calls; every
+  Bash call uses absolute paths or `cd <absolute> && …`.
+
 ## go protocol
 
 <!-- SYNC: canonical text lives in standards/workflow.md §9 (lab repo); this copy is intentionally self-contained -->
@@ -72,6 +103,11 @@ blocker template when running unattended; NEVER resolve it silently.
   commit directly to `main`; branches are for parallel or partial work.
 - Parallel agent work: **one git worktree per agent**, merge via MR; NEVER two
   agents in one working tree.
+- Parallelism is decided by **edit scope, not agent count** — split into
+  ownership zones (a zone = files exactly one agent may write); disjoint
+  zones run in parallel, one worktree each; **overlapping scopes run
+  sequentially**, because separate worktrees only defer the conflict to
+  merge time.
 
 ## Gates — run before reporting success
 
